@@ -1,0 +1,465 @@
+// Prisma Schema for Masaq Feasibility Platform
+// Run: npx prisma generate && npx prisma db push
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ADMINISTRATIVE GEOGRAPHY (Oman)
+// ============================================================
+
+model Governorate {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(10)
+  nameAr    String   @db.VarChar(100)
+  nameEn    String   @db.VarChar(100)
+  latitude  Float?   @db.Decimal(10, 8)
+  longitude Float?   @db.Decimal(11, 8)
+  wilayats  Wilayat[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("governorates")
+}
+
+model Wilayat {
+  id             Int          @id @default(autoincrement())
+  governorateId  Int
+  governorate    Governorate  @relation(fields: [governorateId], references: [id])
+  code           String       @unique @db.VarChar(10)
+  nameAr         String       @db.VarChar(100)
+  nameEn         String       @db.VarChar(100)
+  latitude       Float?       @db.Decimal(10, 8)
+  longitude      Float?       @db.Decimal(11, 8)
+  population     Int?
+  isUrban        Boolean      @default(true)
+  neighborhoods  Neighborhood[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@map("wilayats")
+}
+
+model Neighborhood {
+  id                Int       @id @default(autoincrement())
+  wilayatId         Int
+  wilayat           Wilayat   @relation(fields: [wilayatId], references: [id])
+  nameAr            String    @db.VarChar(150)
+  nameEn            String?   @db.VarChar(150)
+  latitude          Float?    @db.Decimal(10, 8)
+  longitude         Float?    @db.Decimal(11, 8)
+  commercialDensity String?   @db.VarChar(20) // 'high', 'medium', 'low'
+  avgFootTraffic    Int?
+  rentSamples       RentSample[]
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("neighborhoods")
+}
+
+// ============================================================
+// BUSINESS ACTIVITY TAXONOMY
+// ============================================================
+
+model ActivityCategory {
+  id           Int    @id @default(autoincrement())
+  code         String @unique @db.VarChar(20)
+  nameAr       String @db.VarChar(100)
+  nameEn       String @db.VarChar(100)
+  icon         String? @db.VarChar(50)
+  displayOrder Int    @default(0)
+  isActive     Boolean @default(true)
+  subtypes     ActivitySubtype[]
+  rentSamples  RentSample[]
+  licenseFees  LicenseFee[]
+  wageBands    LaborWageBand[]
+  equipment    EquipmentItem[]
+  fitoutBenchmarks FitoutBenchmark[]
+  omanizationRules OmanizationRule[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("activity_categories")
+}
+
+model ActivitySubtype {
+  id              Int    @id @default(autoincrement())
+  categoryId      Int
+  category        ActivityCategory @relation(fields: [categoryId], references: [id])
+  code            String @unique @db.VarChar(30)
+  nameAr          String @db.VarChar(100)
+  nameEn          String @db.VarChar(100)
+  descriptionAr   String?
+  typicalSizeSqm  Int?
+  typicalSeats    Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("activity_subtypes")
+}
+
+// ============================================================
+// RENT RATE ENGINE
+// ============================================================
+
+model RentSample {
+  id                   BigInt   @id @default(autoincrement())
+  neighborhoodId       Int
+  neighborhood         Neighborhood @relation(fields: [neighborhoodId], references: [id])
+  activityCategoryId   Int
+  activityCategory     ActivityCategory @relation(fields: [activityCategoryId], references: [id])
+  propertyType         String   @db.VarChar(30) // 'shop', 'mall_unit', 'kiosk', 'shared'
+  areaSqm              Int
+  monthlyRentOmr       Decimal  @db.Decimal(10, 2)
+  contractDate         DateTime @db.Date
+  leaseDurationYears   Int      @default(3)
+  source               String?  @db.VarChar(50) // 'ministry', 'broker', 'listing', 'user_submitted'
+  isVerified           Boolean  @default(false)
+  notes                String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([neighborhoodId, activityCategoryId, propertyType, contractDate])
+  @@map("rent_samples")
+}
+
+// Materialized view for rent estimates (created via migration)
+// model RentEstimate { ... }
+
+model LicenseFee {
+  id                   Int      @id @default(autoincrement())
+  activityCategoryId   Int
+  activityCategory     ActivityCategory @relation(fields: [activityCategoryId], references: [id])
+  governorateId        Int?
+  governorate          Governorate? @relation(fields: [governorateId], references: [id])
+  feeType              String   @db.VarChar(50) // 'commercial_register', 'municipal', 'civil_defense', 'environment', 'signage', 'health_card'
+  feeNameAr            String   @db.VarChar(200)
+  feeNameEn            String?  @db.VarChar(200)
+  amountOmr            Decimal  @db.Decimal(10, 2)
+  frequency            String   @default("one_time") @db.VarChar(20) // 'one_time', 'annual', 'biennial'
+  isMandatory          Boolean  @default(true)
+  appliesTo            String   @default("all") @db.VarChar(20) // 'all', 'omani_owned', 'foreign_owned'
+  effectiveFrom        DateTime @default(now()) @db.Date
+  effectiveUntil       DateTime? @db.Date
+  sourceUrl            String?  @db.VarChar(500)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([activityCategoryId, governorateId, effectiveFrom])
+  @@map("license_fees")
+}
+
+model UtilityRate {
+  id                       Int      @id @default(autoincrement())
+  governorateId            Int?
+  governorate              Governorate? @relation(fields: [governorateId], references: [id])
+  utilityType              String   @db.VarChar(30) // 'electricity', 'water', 'internet'
+  tierName                 String?  @db.VarChar(50) // 'commercial_low', 'commercial_medium', 'commercial_high'
+  unit                     String   @db.VarChar(20) // 'kwh', 'cubic_meter', 'mbps_month'
+  ratePerUnitOmr           Decimal  @db.Decimal(10, 4)
+  fixedMonthlyChargeOmr    Decimal  @default(0) @db.Decimal(10, 2)
+  effectiveFrom            DateTime @default(now()) @db.Date
+  source                   String?  @db.VarChar(100)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@map("utility_rates")
+}
+
+model LaborWageBand {
+  id                   Int      @id @default(autoincrement())
+  activityCategoryId   Int
+  activityCategory     ActivityCategory @relation(fields: [activityCategoryId], references: [id])
+  roleNameAr           String   @db.VarChar(100)
+  roleNameEn           String   @db.VarChar(100)
+  roleLevel            String?  @db.VarChar(20) // 'entry', 'skilled', 'supervisory', 'management'
+  omanizationTargetPct Decimal? @db.Decimal(5, 2)
+  minSalaryOmr         Decimal? @db.Decimal(10, 2)
+  medianSalaryOmr      Decimal? @db.Decimal(10, 2)
+  maxSalaryOmr         Decimal? @db.Decimal(10, 2)
+  includesAllowances   Boolean  @default(true)
+  source               String?  @db.VarChar(100)
+  surveyYear           Int?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([activityCategoryId, roleLevel])
+  @@map("labor_wage_bands")
+}
+
+model OmanizationRule {
+  id                     Int      @id @default(autoincrement())
+  activityCategoryId     Int
+  activityCategory       ActivityCategory @relation(fields: [activityCategoryId], references: [id])
+  minOmaniPct            Decimal  @db.Decimal(5, 2)
+  appliesToEmployeeCount Int?
+  effectiveFrom          DateTime @default(now()) @db.Date
+  sourceCircular         String?  @db.VarChar(200)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@map("omanization_rules")
+}
+
+model EquipmentItem {
+  id                Int      @id @default(autoincrement())
+  activityCategoryId Int
+  activityCategory  ActivityCategory @relation(fields: [activityCategoryId], references: [id])
+  subtypeId         Int?
+  subtype           ActivitySubtype? @relation(fields: [subtypeId], references: [id])
+  nameAr            String   @db.VarChar(200)
+  nameEn            String   @db.VarChar(200)
+  category          String?  @db.VarChar(50) // 'coffee', 'kitchen', 'refrigeration', 'pos', 'furniture', 'hvac'
+  unit              String   @default("piece") @db.VarChar(20)
+  minPriceOmr       Decimal? @db.Decimal(10, 2)
+  medianPriceOmr    Decimal? @db.Decimal(10, 2)
+  maxPriceOmr       Decimal? @db.Decimal(10, 2)
+  typicalQuantity   Int?
+  lifespanYears     Int?
+  isMandatory       Boolean  @default(true)
+  supplierHints     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([activityCategoryId, category])
+  @@map("equipment_items")
+}
+
+model FitoutBenchmark {
+  id                Int      @id @default(autoincrement())
+  activityCategoryId Int
+  activityCategory  ActivityCategory @relation(fields: [activityCategoryId], references: [id])
+  propertyType      String?  @db.VarChar(30) // 'shell', 'fitted', 'refurb'
+  costPerSqmOmr     Decimal  @db.Decimal(10, 2)
+  descriptionAr     String?
+  specLevel         String?  @db.VarChar(20) // 'basic', 'standard', 'premium'
+  sampleCount       Int?
+  source            String?  @db.VarChar(100)
+  effectiveYear     Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("fitout_cost_benchmarks")
+}
+
+// ============================================================
+// USER PROJECTS & WIZARD STATE
+// ============================================================
+
+model User {
+  id                  BigInt   @id @default(autoincrement())
+  email               String   @unique @db.VarChar(255)
+  phone               String?  @db.VarChar(20)
+  nameAr              String?  @db.VarChar(150)
+  nameEn              String?  @db.VarChar(150)
+  passwordHash        String   @db.VarChar(255)
+  role                String   @default("entrepreneur") @db.VarChar(20) // 'entrepreneur', 'consultant', 'admin'
+  preferredLanguage   String   @default("ar") @db.VarChar(5)
+  projects            Project[]
+  createdAt           DateTime @default(now())
+  lastLoginAt         DateTime?
+  updatedAt           DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Project {
+  id                   BigInt   @id @default(autoincrement())
+  userId               BigInt
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nameAr               String   @db.VarChar(200)
+  nameEn               String?  @db.VarChar(200)
+  activityCategoryId   Int
+  activityCategory     ActivityCategory @relation(fields: [activityCategoryId], references: [id])
+  activitySubtypeId    Int?
+  activitySubtype      ActivitySubtype? @relation(fields: [activitySubtypeId], references: [id])
+  governorateId        Int
+  governorate          Governorate @relation(fields: [governorateId], references: [id])
+  wilayatId            Int
+  wilayat              Wilayat  @relation(fields: [wilayatId], references: [id])
+  neighborhoodId       Int?
+  neighborhood         Neighborhood? @relation(fields: [neighborhoodId], references: [id])
+  propertyType         String?  @db.VarChar(30)
+  areaSqm              Int?
+  latitude             Float?   @db.Decimal(10, 8)
+  longitude            Float?   @db.Decimal(11, 8)
+  descriptionAr        String?  @db.Text
+  uspAr                String?  @db.Text
+  status               String   @default("draft") @db.VarChar(30) // 'draft', 'in_progress', 'completed', 'archived'
+  currentStep          Int      @default(1)
+  completedSteps       Int[]
+  location             ProjectLocation?
+  capexItems           ProjectCapexItem[]
+  opexItems            ProjectOpexItem[]
+  salaryBreakdown      ProjectSalaryBreakdown[]
+  revenueStreams       ProjectRevenueStream[]
+  projectionScenarios  ProjectProjectionScenario[]
+  reports              GeneratedReport[]
+  aiAnalyses           AIAnalysis[]
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  completedAt          DateTime?
+
+  @@index([userId, status])
+  @@index([governorateId, wilayatId, neighborhoodId])
+  @@map("projects")
+}
+
+model ProjectLocation {
+  projectId        BigInt   @id
+  project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  rentEstimateOmr  Decimal? @db.Decimal(10, 2)
+  rentP25Omr       Decimal? @db.Decimal(10, 2)
+  rentP75Omr       Decimal? @db.Decimal(10, 2)
+  rentOverrideOmr  Decimal? @db.Decimal(10, 2)
+  rentSource       String?  @db.VarChar(50) // 'engine', 'manual', 'broker_quote'
+  leaseYears       Int      @default(3)
+  depositMonths    Int      @default(3)
+  keyMoneyOmr      Decimal  @default(0) @db.Decimal(10, 2)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("project_locations")
+}
+
+model ProjectCapexItem {
+  id           BigInt   @id @default(autoincrement())
+  projectId    BigInt
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category     String   @db.VarChar(50) // 'fitout', 'equipment', 'furniture', 'licenses', 'opening_stock', 'working_capital'
+  nameAr       String   @db.VarChar(200)
+  nameEn       String?  @db.VarChar(200)
+  quantity     Decimal  @default(1) @db.Decimal(10, 2)
+  unitPriceOmr Decimal  @db.Decimal(10, 2)
+  totalPriceOmr Decimal @db.Decimal(12, 2)
+  source       String?  @db.VarChar(50) // 'benchmark', 'quote', 'user_input', 'ai_estimate'
+  supplierName String?  @db.VarChar(200)
+  notes        String?
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([projectId, category])
+  @@map("project_capex_items")
+}
+
+model ProjectOpexItem {
+  id               BigInt   @id @default(autoincrement())
+  projectId        BigInt
+  project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category         String   @db.VarChar(50) // 'rent', 'salaries', 'utilities', 'cogs', 'marketing', 'maintenance', 'insurance', 'other'
+  nameAr           String   @db.VarChar(200)
+  nameEn           String?  @db.VarChar(200)
+  calculationType  String   @db.VarChar(30) // 'fixed', 'per_sqm', 'per_seat', 'pct_revenue', 'per_employee', 'formula'
+  baseValue        Decimal? @db.Decimal(12, 4)
+  variableParams   Json?
+  monthlyAmountOmr Decimal  @db.Decimal(12, 2)
+  isVariable       Boolean  @default(false)
+  displayOrder     Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([projectId, category])
+  @@map("project_opex_items")
+}
+
+model ProjectSalaryBreakdown {
+  id                    BigInt   @id @default(autoincrement())
+  projectId             BigInt
+  project               Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  roleNameAr            String   @db.VarChar(100)
+  roleNameEn            String?  @db.VarChar(100)
+  headcount             Int      @default(1)
+  omaniCount            Int      @default(0)
+  expatCount            Int      @default(0)
+  baseSalaryOmr         Decimal  @db.Decimal(10, 2)
+  allowancesOmr         Decimal  @default(0) @db.Decimal(10, 2)
+  socialInsurancePct    Decimal  @default(11.5) @db.Decimal(5, 2)
+  annualLeaveOmr        Decimal  @default(0) @db.Decimal(10, 2)
+  endOfServiceOmr       Decimal  @default(0) @db.Decimal(10, 2)
+  totalMonthlyOmr       Decimal  @db.Decimal(12, 2)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@map("project_salary_breakdown")
+}
+
+model ProjectRevenueStream {
+  id             BigInt   @id @default(autoincrement())
+  projectId      BigInt
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  nameAr         String   @db.VarChar(150)
+  nameEn         String?  @db.VarChar(150)
+  streamType     String?  @db.VarChar(30) // 'primary', 'secondary', 'seasonal'
+  pricingModel   String   @db.VarChar(30) // 'per_transaction', 'subscription', 'rental'
+  avgTicketOmr   Decimal? @db.Decimal(10, 2)
+  dailyVolume    Int?
+  monthlyVolume  Int?
+  seasonalFactor Decimal  @default(1.0) @db.Decimal(4, 2)
+  cogsPct        Decimal? @db.Decimal(5, 2)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([projectId])
+  @@map("project_revenue_streams")
+}
+
+model ProjectProjectionScenario {
+  id              BigInt   @id @default(autoincrement())
+  projectId       BigInt
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  nameAr          String   @db.VarChar(50)
+  nameEn          String   @db.VarChar(50)
+  year1GrowthPct  Decimal  @default(0) @db.Decimal(5, 2)
+  year2GrowthPct  Decimal  @default(0) @db.Decimal(5, 2)
+  year3GrowthPct  Decimal  @default(0) @db.Decimal(5, 2)
+  year4GrowthPct  Decimal  @default(0) @db.Decimal(5, 2)
+  year5GrowthPct  Decimal  @default(0) @db.Decimal(5, 2)
+  isDefault       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([projectId])
+  @@map("project_projection_scenarios")
+}
+
+model GeneratedReport {
+  id               BigInt   @id @default(autoincrement())
+  projectId        BigInt
+  project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version          Int      @default(1)
+  reportData       Json
+  pdfPath          String?  @db.VarChar(500)
+  excelPath        String?  @db.VarChar(500)
+  generatedAt      DateTime @default(now())
+  generatedBy      BigInt?
+  status           String   @default("completed") @db.VarChar(20) // 'generating', 'completed', 'failed'
+  fileSizeBytes    BigInt?
+
+  @@index([projectId])
+  @@map("generated_reports")
+}
+
+model AIAnalysis {
+  id              BigInt   @id @default(autoincrement())
+  projectId       BigInt
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  analysisType    String   @db.VarChar(50) // 'swot', 'market_summary', 'risk_assessment', 'recommendations'
+  promptVersion   String?  @db.VarChar(20)
+  inputSnapshot   Json?
+  resultAr        String?  @db.Text
+  resultEn        String?  @db.Text
+  modelUsed       String?  @db.VarChar(50)
+  tokensUsed      Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([projectId, analysisType])
+  @@map("ai_analyses")
+}
