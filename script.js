@@ -246,28 +246,86 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (menuToggle && navMenu) {
         menuToggle.addEventListener('click', () => {
-            navMenu.classList.toggle('active');
+            const isActive = navMenu.classList.toggle('active');
             const icon = menuToggle.querySelector('i');
-            if (navMenu.classList.contains('active')) {
-                icon.classList.remove('fa-bars');
-                icon.classList.add('fa-xmark');
-            } else {
-                icon.classList.remove('fa-xmark');
-                icon.classList.add('fa-bars');
+            if (icon) {
+                if (isActive) {
+                    icon.classList.remove('fa-bars');
+                    icon.classList.add('fa-xmark');
+                } else {
+                    icon.classList.remove('fa-xmark');
+                    icon.classList.add('fa-bars');
+                }
             }
+            menuToggle.setAttribute('aria-expanded', isActive ? 'true' : 'false');
+            menuToggle.setAttribute('aria-label', isActive ? 'Close menu' : 'Open menu');
         });
 
         document.querySelectorAll('.nav-list a').forEach(link => {
             link.addEventListener('click', () => {
-                navMenu.classList.remove('active');
-                const icon = menuToggle.querySelector('i');
-                if (icon) {
-                    icon.classList.remove('fa-xmark');
-                    icon.classList.add('fa-bars');
-                }
+                closeMobileMenu();
             });
         });
     }
+
+    /* 3b. Navbar works on every view (homepage / category / studio-about) */
+    function closeMobileMenu() {
+        if (!navMenu) return;
+        navMenu.classList.remove('active');
+        if (menuToggle) {
+            const icon = menuToggle.querySelector('i');
+            if (icon) {
+                icon.classList.remove('fa-xmark');
+                icon.classList.add('fa-bars');
+            }
+            menuToggle.setAttribute('aria-expanded', 'false');
+            menuToggle.setAttribute('aria-label', 'Open menu');
+        }
+    }
+
+    function revealHashTarget(targetId, offset) {
+        const target = document.getElementById(targetId);
+        if (!target) return;
+        // Wait one frame for showMainView() to reveal the section before measuring.
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                const headerHeight = header ? header.offsetHeight : 80;
+                const top = window.scrollY + target.getBoundingClientRect().top - headerHeight - (offset || 0);
+                window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+            });
+        });
+    }
+
+    // In-page anchors in the top bar must work even inside category / studio views.
+    document.querySelectorAll('.nav-menu .nav-list a[href^="#"]').forEach(link => {
+        if (link.classList.contains('category-link') || link.classList.contains('dropbtn')) return;
+
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            const raw = (link.getAttribute('href') || '').trim();
+            const targetId = raw.replace(/^#/, '');
+
+            closeMobileMenu();
+
+            // Home: always return to the homepage view and the hero.
+            if (!targetId || targetId === 'hero') {
+                showMainView();
+                return;
+            }
+
+            // Sections live inside #mainView; reveal homepage first, then scroll.
+            const target = document.getElementById(targetId);
+            const targetInsideMain = target && mainView && mainView.contains(target);
+
+            if (!target || targetInsideMain) {
+                showMainView();
+            }
+
+            if (target) {
+                revealHashTarget(targetId, 8);
+            }
+        });
+    });
 
     /* Dropdown Toggle for Mobile/Touch */
     const dropdownBtns = document.querySelectorAll('.dropdown > .dropbtn');
@@ -312,6 +370,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 d.classList.remove('open');
                 d.querySelector('.dropbtn')?.setAttribute('aria-expanded', 'false');
             });
+            closeMobileMenu();
         }
     });
 

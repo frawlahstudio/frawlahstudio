@@ -33,12 +33,12 @@
                 <span class="logo-text" data-ar="فراولة ستوديو" data-en="Frawala Studio">فراولة ستوديو</span>
             </a>
             
-            <nav class="nav-menu">
+            <nav class="nav-menu" id="navMenu">
                 <ul class="nav-list">
                     <li><a href="#hero" data-ar="الرئيسية" data-en="Home">الرئيسية</a></li>
                     
                     <!-- Dropdown for Brands -->
-                    <li class="dropdown">
+                    <li class="dropdown" id="brands">
                         <a href="#brands" class="dropbtn" data-ar="البراندات" data-en="Brands" aria-haspopup="true" aria-expanded="false">البراندات <i class="fa-solid fa-chevron-down" style="font-size:0.75rem;"></i></a>
                         <ul class="dropdown-content" role="menu">
                             <li><a href="#" class="category-link" data-cat="perfumes" data-ar="العطور" data-en="Perfumes" role="menuitem">العطور</a></li>
@@ -59,9 +59,9 @@
                     <i class="fa-solid fa-globe"></i>
                     <span id="langText">EN</span>
                 </button>
-                <div class="menu-toggle" id="menuToggle">
+                <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open menu" aria-controls="navMenu" aria-expanded="false">
                     <i class="fa-solid fa-bars"></i>
-                </div>
+                </button>
             </div>
         </div>
     </header>
@@ -338,7 +338,7 @@
     </div>
 
     <!-- Floating WhatsApp Button -->
-    <a href="https://wa.me/96893810755" target="_blank" class="floating-whatsapp" aria-label="WhatsApp Chat">
+    <a href="https://wa.me/qr/7OPJFROHEVRGM1" target="_blank" rel="noopener noreferrer" class="floating-whatsapp" aria-label="WhatsApp Chat">
         <i class="fa-brands fa-whatsapp"></i>
         <span class="whatsapp-tooltip" data-ar="تواصل واتساب" data-en="Chat on WhatsApp">تواصل واتساب</span>
     </a>
@@ -355,6 +355,7 @@
                     استوديو بصري عالمي مقره مسقط، متخصص في صناعة المحتوى التجاري، الإعلانات السينمائية، وهویات البراندات الفاخرة.
                 </p>
                 <div class="footer-social">
+                    <a href="https://wa.me/qr/7OPJFROHEVRGM1" target="_blank" rel="noopener noreferrer" class="footer-whatsapp" aria-label="واتساب فراولة ستوديو" title="واتساب فراولة ستوديو"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a>
                     <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="انستغرام فراولة ستوديو"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a>
                     <a href="https://vimeo.com" target="_blank" rel="noopener noreferrer" aria-label="فيميو فراولة ستوديو"><i class="fa-brands fa-vimeo-v" aria-hidden="true"></i></a>
                     <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" aria-label="تويتر فراولة ستوديو"><i class="fa-brands fa-twitter" aria-hidden="true"></i></a>
@@ -404,5 +405,7 @@
     <script src="script.js" defer></script>
     <script src="updated/updated-lang-icons.js" defer></script>
     <script src="updated/updated-brands-dropdown.js" defer></script>
+    <script src="updated/updated-whatsapp-config.js" defer></script>
+    <script src="updated/updated-whatsapp-link.js" defer></script>
 </body>
 </html>
